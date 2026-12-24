@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>EMDR Pro Clinical v7.0</title>
+    <style>
+        :root { --bg: #000; --card: #1c1c1e; --accent: #0a84ff; --text: #fff; --success: #32d74b; --danger: #ff453a; --gray: #8e8e93; }
+        body { font-family: -apple-system, sans-serif; background: #000; color: #fff; margin: 0; height: 100vh; overflow: hidden; }
+        
+        #setup-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 9999; display: flex; align-items: center; justify-content: center; }
+        .wizard-card { background: var(--card); padding: 40px; border-radius: 30px; max-width: 850px; width: 95%; border: 1px solid #333; text-align: center; }
+        .step { display: none; } .step.active { display: block !important; }
+        
+        input, textarea { background: #2c2c2e; color: #fff; border: 1px solid #444; padding: 15px; border-radius: 12px; width: 100%; box-sizing: border-box; font-size: 1.1rem; margin-bottom: 12px; }
+        .btn { background: #3a3a3c; color: white; border: none; padding: 15px 25px; border-radius: 12px; cursor: pointer; font-weight: bold; font-size: 1.1rem; }
+        .btn-primary { background: var(--accent); }
+        .btn-success { background: var(--success); color: #000; }
+        
+        #main-session { display: none; grid-template-rows: 42vh 58vh; height: 100vh; }
+        #stage { position: relative; border-bottom: 2px solid #333; overflow: hidden; background: #000; }
+        #panel { background: var(--card); display: grid; grid-template-columns: 1.5fr 1fr; gap: 30px; padding: 18px 40px; overflow-y: auto; }
+        .label { font-size: 0.75rem; color: var(--gray); font-weight: bold; text-transform: uppercase; margin-bottom: 6px; display: block; }
+    </style>
+</head>
+<body>
+
+<div id="setup-overlay">
+    <div class="wizard-card">
+        <div class="step active" id="step-0">
+            <h2>Connection Setup</h2>
+            <p style="color:var(--gray); font-size:0.9rem; margin-top:-8px; margin-bottom:20px;">Joy-Con（L/R）または Proコントローラーを認証してください。認識できない場合や使わない場合も、そのまま「進む」で開始できます（視覚・音声による刺激は利用できます）。</p>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:25px; margin-bottom: 15px;">
+                <button class="btn" id="btn-L" onclick="app_authDevice('L')">L 認証開始</button>
+                <button class="btn" id="btn-R" onclick="app_authDevice('R')">R 認証開始</button>
+            </div>
+            <button class="btn" id="btn-PRO" style="width:100%; margin-bottom:15px; background:#444;" onclick="app_authDevice('PRO')">Proコントローラー 認証（有線/無線・1台で左右振動）</button>
+            <button class="btn" id="btn-reconnect" style="width:100%; margin-bottom:20px; background:#3a3a3c;" onclick="app_reconnect()">🔄 コントローラーを再接続（許可済みのみ）</button>
+            <div id="debug-log" style="background:#111; color:var(--success); font-family:monospace; padding:10px; border-radius:10px; text-align:left; font-size:0.8rem; height:80px; overflow-y:auto;">System: Ready.</div>
+            <button class="btn btn-success" id="next-0" style="margin-top:25px; width:100%;" onclick="app_proceedFromSetup()">Joy-Conなしで進む</button>
+        </div>
+
+        <div class="step" id="step-1"><h2>Session Info</h2><input type="text" id="info-name" placeholder="クライエント名"><input type="number" id="info-count" value="1"><input type="date" id="info-date"><div style="display:flex; gap:12px; margin-top:10px;"><button class="btn" style="background:#3a3a3c; flex:1;" onclick="app_prevStep()">戻る</button><button class="btn btn-primary" style="flex:2;" onclick="app_nextStep()">次へ</button></div></div>
+        <div class="step" id="step-2"><h2>標的イメージ</h2><textarea id="val-image" rows="4"></textarea><div style="display:flex; gap:12px; margin-top:10px;"><button class="btn" style="background:#3a3a3c; flex:1;" onclick="app_prevStep()">戻る</button><button class="btn btn-primary" style="flex:2;" onclick="app_nextStep()">次へ</button></div></div>
+        <div class="step" id="step-3"><h2>否定的な認知</h2><input type="text" id="val-nc"><div style="display:flex; gap:12px; margin-top:10px;"><button class="btn" style="background:#3a3a3c; flex:1;" onclick="app_prevStep()">戻る</button><button class="btn btn-primary" style="flex:2;" onclick="app_nextStep()">次へ</button></div></div>
+        <div class="step" id="step-4"><h2>肯定的な認知</h2><input type="text" id="val-pc"><div style="display:flex; gap:12px; margin-top:10px;"><button class="btn" style="background:#3a3a3c; flex:1;" onclick="app_prevStep()">戻る</button><button class="btn btn-primary" style="flex:2;" onclick="app_nextStep()">次へ</button></div></div>
+        <div class="step" id="step-5"><h2>VoC (1-7)</h2><div style="display:grid; grid-template-columns:repeat(7,1fr); gap:8px;"><script>for(let i=1;i<=7;i++) document.write(`<button class="btn" style="background:#444" onclick="app_setVoc(${i})">${i}</button>`)</script></div><button class="btn" style="background:#3a3a3c; width:100%; margin-top:15px;" onclick="app_prevStep()">戻る</button></div>
+        <div class="step" id="step-6"><h2>感情の特定</h2><input type="text" id="val-emo"><div style="display:flex; gap:12px; margin-top:10px;"><button class="btn" style="background:#3a3a3c; flex:1;" onclick="app_prevStep()">戻る</button><button class="btn btn-primary" style="flex:2;" onclick="app_nextStep()">次へ</button></div></div>
+        <div class="step" id="step-7"><h2>SUDs (0-10)</h2><div style="display:grid; grid-template-columns:repeat(11,1fr); gap:4px;"><script>for(let i=0;i<=10;i++) document.write(`<button class="btn" style="background:#444; padding:10px 0; font-size:0.8rem;" onclick="app_setSuds(${i})">${i}</button>`)</script></div><button class="btn" style="background:#3a3a3c; width:100%; margin-top:15px;" onclick="app_prevStep()">戻る</button></div>
+        <div class="step" id="step-8"><h2>身体感覚</h2><input type="text" id="val-body"><div style="display:flex; gap:12px; margin-top:10px;"><button class="btn" style="background:#3a3a3c; flex:1;" onclick="app_prevStep()">戻る</button><button class="btn btn-success" style="flex:2;" onclick="app_finishSetup()">セッションを開始</button></div></div>
+    </div>
+</div>
+
+<div id="main-session">
+    <div id="stage"><div id="recording-status" style="color:red; position:absolute; top:20px; right:20px; display:none; font-weight:bold;">● REC</div><div id="guide-text" style="position:absolute; width:100%; text-align:center; top:40%; font-size:2.5rem; opacity:0; transition:0.8s; pointer-events:none;"></div><canvas id="emdrCanvas"></canvas></div>
+    <div id="panel">
+        <div class="control-section">
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px;">
+                <div><span class="label">Speed</span><input type="range" id="speedRange" min="5" max="95" value="32"></div>
+                <div><span class="label">Vibe Power</span><input type="range" id="intensity" min="0" max="255" value="180"></div>
+                <div><span class="label">Volume</span><input type="range" id="volume" min="0" max="1" step="0.1" value="0.5"></div>
+                <div><span class="label">Trips (往復)</span><input type="number" id="tripsPerSet" value="24" style="width:100%; background:#333; color:white; border:none; padding:8px; border-radius:10px;"></div>
+            </div>
+            <div style="display:flex; gap:15px; margin-top:20px;">
+                <button id="mainBtn" class="btn btn-primary" style="flex:1.5; height:48px; padding:0; font-size:1rem;" onclick="app_startWorkflow()">セット開始</button>
+                <button id="nextMsgBtn" class="btn btn-success" style="flex:1.5; display:none; height:48px; padding:0; font-size:1rem;" onclick="app_startRecordingPhase()">教示2 & 録音</button>
+                <button id="stopRecBtn" class="btn btn-danger" style="flex:1; display:none; height:48px; padding:0; font-size:1rem;" onclick="app_stopRecording()">停止</button>
+                <button id="pauseBtn" class="btn" style="flex:1; display:none; height:48px; padding:0; font-size:1rem; background:#ff9f0a; color:#000;" onclick="app_togglePause()">⏸ 一時停止</button>
+                <button id="emergencyBtn" class="btn btn-danger" style="flex:1; height:48px; padding:0; font-size:0.95rem;" onclick="app_emergencyStop()">■ 停止(Esc)</button>
+            </div>
+            <div id="mic-warning" style="display:none; background:#5c1a1a; color:#ffd7d7; padding:8px; border-radius:8px; font-size:0.8rem; margin-top:10px;">⚠ マイクが使用できません。録音はスキップされます（視覚・音声・振動は利用可能です）。</div>
+            <div style="display:flex; gap:15px; margin-top:12px;">
+                <button class="btn" style="flex:1; background:#ff9f0a; color:#000;" onclick="app_openReassess('suds')">最初の場面の再評価 (SUDs)</button>
+                <button class="btn" style="flex:1; background:#5e5ce6;" onclick="app_openReassess('voc')">PCの妥当性再評価 (VoC)</button>
+            </div>
+            <div style="display:flex; gap:15px; margin-top:12px;">
+                <button class="btn" style="flex:1; background:#0a84ff;" onclick="app_openGuide('safeplace')">🏝 安全な場所</button>
+                <button class="btn" style="flex:1; background:#30d158; color:#000;" onclick="app_openGuide('bodyscan')">ボディスキャン</button>
+                <button class="btn" style="flex:1; background:#3a3a3c;" onclick="app_openGuide('closure')">クロージング</button>
+            </div>
+            <div style="display:flex; gap:15px; margin-top:12px;">
+                <button class="btn" id="clientBtn" style="flex:2; background:#0a84ff;" onclick="app_toggleClientWindow()">🖥 患者用画面を開く</button>
+                <button class="btn" style="flex:1; background:#3a3a3c;" onclick="app_clientFullscreen()">全画面</button>
+            </div>
+            <button class="btn" id="btn-reconnect-main" style="margin-top:12px; width:100%; background:#3a3a3c; font-size:0.85rem;" onclick="app_reconnect()">🔄 Joy-Con再接続</button>
+        </div>
+        <div id="history-box"><ul id="historyList" style="list-style:none; padding:0; height:120px; overflow-y:auto; font-size:0.8rem; color:#ccc;"></ul><button class="btn" style="background:#333; font-size:0.7rem; width:100%;" onclick="app_exportCSV()">CSV保存</button></div>
+    </div>
+</div>
+
+<div id="reassess-overlay" style="position:fixed; inset:0; background:rgba(0,0,0,0.94); z-index:5000; display:none; align-items:center; justify-content:center;">
+    <div class="wizard-card" style="max-width:720px;">
+        <h2 id="reassess-title"></h2>
+        <p id="reassess-ref" style="color:var(--gray); font-size:0.95rem; white-space:pre-wrap; text-align:left; background:#111; padding:15px; border-radius:12px; margin-bottom:25px;"></p>
+        <div id="reassess-scale" style="display:grid; gap:8px;"></div>
+        <div id="reassess-current" style="color:var(--success); margin-top:20px; min-height:1.4em; font-weight:bold;"></div>
+        <button class="btn btn-success" style="width:100%; margin-top:20px;" onclick="app_closeReassess()">セッションに戻る</button>
+    </div>
+</div>
+
+<div id="guide-overlay" style="position:fixed; inset:0; background:rgba(0,0,0,0.94); z-index:5000; display:none; align-items:center; justify-content:center;">
+    <div class="wizard-card" style="max-width:780px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h2 id="guide-overlay-title" style="margin:0;"></h2>
+            <span id="guide-step-count" style="color:var(--gray); font-size:0.85rem;"></span>
+        </div>
+        <p id="guide-ref" style="color:var(--gray); font-size:0.9rem; white-space:pre-wrap; text-align:left; background:#111; padding:12px; border-radius:10px; margin:15px 0; display:none;"></p>
+        <p id="guide-text-body" style="font-size:1.35rem; line-height:1.7; margin:25px 0; text-align:left;"></p>
+        <div id="guide-actions" style="display:flex; flex-direction:column; gap:10px; margin-bottom:20px;"></div>
+        <div style="display:flex; gap:12px;">
+            <button class="btn" id="guide-prev" style="background:#3a3a3c; flex:1;" onclick="app_guidePrev()">戻る</button>
+            <button class="btn btn-primary" id="guide-next" style="flex:2;" onclick="app_guideNext()">次へ</button>
+            <button class="btn" id="guide-close" style="background:#3a3a3c; flex:1;" onclick="app_closeGuide()">閉じる</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const { ipcRenderer } = require('electron');
+    // 患者用ウィンドウへ描画・表示を送る（開いていなければ無視される）
+    function sendClient(msg) { ipcRenderer.send('to-client', msg); }
+    let canvas, ctx, joyConL = null, joyConR = null, proCon = null;
+    let currentStep = 0, selectedVoc = null, selectedSuds = null;
+    let isRunning = false, isRecording = false, isSkipped = false, isPaused = false;
+    let x = 0, dx = 32, radius = 35, setCounter = 0, hitCounter = 0, sessionLogs = [];
+    let audioCtx = null, panner = null, mediaRecorder = null, audioChunks = [];
+
+    function log(msg) { document.getElementById('debug-log').innerHTML += "<br>> " + msg; }
+
+    const JOYCON_VID = 0x057e;
+    // 0x2006=Joy-Con(L), 0x2007=Joy-Con(R), 0x2009=Proコントローラー
+    function pidToSide(pid) { return pid === 0x2006 ? 'L' : (pid === 0x2007 ? 'R' : (pid === 0x2009 ? 'PRO' : null)); }
+    function sideToPid(side) { return side === 'L' ? 0x2006 : (side === 'R' ? 0x2007 : 0x2009); }
+
+    // デバイスを開いて振動を有効化し、L/Rに割り当てる共通処理（認証・再接続で共用）
+    async function bindDevice(dev, side) {
+        if (!dev.opened) await dev.open();
+        // 振動を有効化（失敗しても接続自体は維持する）
+        try {
+            await dev.sendReport(0x01, new Uint8Array([0x01,0,1,64,64,0,1,64,64,0x48,0x01]));
+        } catch (initErr) { log(side + " 初期化警告: " + initErr.message); }
+        if (side === 'L') joyConL = dev; else if (side === 'R') joyConR = dev; else proCon = dev;
+        const btn = document.getElementById(`btn-${side}`);
+        if (btn) { btn.innerText = (side === 'PRO' ? "Proコン" : side) + " READY"; btn.style.background = "var(--success)"; btn.style.color = "#000"; }
+        updateConnState();
+    }
+
+    window.app_authDevice = async function(side) {
+        if (!('hid' in navigator)) {
+            log("この環境ではWebHIDが利用できません。Joy-Conなしで進めます。");
+            return;
+        }
+        log(side + " 認証中...");
+        const pid = sideToPid(side);
+        try {
+            const devices = await navigator.hid.requestDevice({ filters: [{ vendorId: JOYCON_VID, productId: pid }] });
+            if (!devices || devices.length === 0) { log(side + ": デバイスが選択されませんでした"); return; }
+            await bindDevice(devices[0], side);
+            log(side + " 成功！");
+        } catch (e) {
+            log(side + " エラー: " + e.message + " — 再試行するか、コントローラーなしで進めます");
+        }
+    };
+
+    // 許可済みのJoy-Conへ、選択ダイアログなしで再接続を試みる
+    async function tryReconnect(silent) {
+        if (!('hid' in navigator)) { if (!silent) log("WebHID非対応環境のため再接続できません。"); return 0; }
+        if (!silent) log("Joy-Conへ再接続を試行中...");
+        let found = 0;
+        try {
+            const devices = await navigator.hid.getDevices();
+            for (const dev of devices) {
+                const side = (dev.vendorId === JOYCON_VID) ? pidToSide(dev.productId) : null;
+                if (!side) continue;
+                try { await bindDevice(dev, side); found++; log(side + " 再接続成功"); }
+                catch (err) { if (!silent) log(side + " 再接続失敗: " + err.message); }
+            }
+        } catch (e) { if (!silent) log("再接続エラー: " + e.message); }
+        if (found === 0 && !silent) {
+            log("再接続できるJoy-Conが見つかりませんでした。BluetoothでペアリングしてからJoy-Con本体のボタンを一度押し、もう一度お試しください（初回は「L / R 認証開始」での許可が必要です）。");
+        }
+        return found;
+    }
+    window.app_reconnect = () => tryReconnect(false);
+
+    // Joy-Conの接続状況に応じて「進む」ボタンの表示を更新
+    window.updateConnState = function() {
+        const next = document.getElementById('next-0');
+        if (!next) return;
+        const parts = [];
+        if (joyConL) parts.push('L');
+        if (joyConR) parts.push('R');
+        if (proCon) parts.push('Pro');
+        next.innerText = parts.length ? `アセスメントへ進む（${parts.join(' + ')} 接続）` : "コントローラーなしで進む";
+    };
+
+    // 「進む」— Joy-Conの有無に関わらず必ずアセスメントへ進める
+    window.app_proceedFromSetup = function() {
+        isSkipped = !(joyConL || joyConR || proCon);
+        log(isSkipped ? "コントローラーなしで開始します" : "接続済みのコントローラーで開始します");
+        app_nextStep();
+    };
+
+    window.app_nextStep = function() { const ss = document.getElementsByClassName('step'); ss[currentStep].classList.remove('active'); currentStep++; if(ss[currentStep]) ss[currentStep].classList.add('active'); };
+    window.app_prevStep = function() { if (currentStep <= 0) return; const ss = document.getElementsByClassName('step'); ss[currentStep].classList.remove('active'); currentStep--; ss[currentStep].classList.add('active'); };
+    window.app_setVoc = function(v) { selectedVoc = v; app_nextStep(); };
+    window.app_setSuds = function(v) { selectedSuds = v; app_nextStep(); };
+
+    window.app_finishSetup = function() {
+        document.getElementById('setup-overlay').style.display = 'none';
+        document.getElementById('main-session').style.display = 'grid';
+        canvas = document.getElementById('emdrCanvas'); ctx = canvas.getContext('2d');
+        resize();
+        if(!audioCtx) { audioCtx = new AudioContext(); panner = audioCtx.createStereoPanner(); panner.connect(audioCtx.destination); }
+        initMic();
+        window.addEventListener('keydown', e => { if(e.code === 'Space' && !isRunning && !isRecording && document.getElementById('mainBtn').style.display !== 'none') { e.preventDefault(); app_startWorkflow(); } });
+        window.addEventListener('keydown', e => { if(e.key === 'Escape') { e.preventDefault(); app_emergencyStop(); } });
+    };
+
+    // 氏名からファイルシステムに安全なフォルダ名を作る（空なら「未設定」）
+    function clientFolder() {
+        return (document.getElementById('info-name').value || '').replace(/[\/\\:*?"<>|]/g, '_').trim() || '未設定';
+    }
+    // 保存ファイル名: 日付_セッション番号_セット番号
+    function audioFileName() {
+        const dateStr = (document.getElementById('info-date').value || new Date().toISOString().split('T')[0]).replace(/-/g, '');
+        const sessNo = document.getElementById('info-count').value || '1';
+        return `${dateStr}_S${sessNo}_Set${setCounter}.webm`;
+    }
+
+    async function initMic() {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            mediaRecorder = new MediaRecorder(stream);
+            mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+            mediaRecorder.onstop = async () => {
+                const blob = new Blob(audioChunks, { type: 'audio/webm' });
+                const buf = await blob.arrayBuffer();
+                const fileName = audioFileName();
+                const saved = await ipcRenderer.invoke('save-audio', buf, fileName, clientFolder());
+                sessionLogs.push({ type: '録音', name: document.getElementById('info-name').value, set: setCounter, sud: selectedSuds, voc: selectedVoc, file: saved || fileName, time: new Date().toLocaleString() });
+                addHistory(`Set ${setCounter}: 録音 (SUDs ${selectedSuds})`);
+                audioChunks = [];
+            };
+        } catch (err) {
+            mediaRecorder = null;
+            document.getElementById('mic-warning').style.display = 'block';
+            log("マイク初期化失敗: " + err.message + "（録音なしで続行できます）");
+        }
+    }
+
+    window.app_startWorkflow = function() {
+        if (isRunning) return;
+        isRunning = true; isPaused = false; setCounter++; hitCounter = 0;
+        document.getElementById('mainBtn').style.display = 'none';
+        const p = document.getElementById('pauseBtn');
+        p.style.display = 'block'; p.innerText = "⏸ 一時停止"; p.style.background = "#ff9f0a";
+        sendClient({ type: 'guide', show: false });
+        animate();
+    };
+
+    // 一時停止 / 再開
+    window.app_togglePause = function() {
+        if (!isRunning) return;
+        isPaused = !isPaused;
+        const b = document.getElementById('pauseBtn');
+        if (isPaused) { b.innerText = "▶ 再開"; b.style.background = "var(--success)"; stopVibration(); }
+        else { b.innerText = "⏸ 一時停止"; b.style.background = "#ff9f0a"; animate(); }
+    };
+
+    // 緊急停止: 眼球運動・音・振動・録音をすべて即停止
+    window.app_emergencyStop = function() {
+        isRunning = false; isPaused = false; isRecording = false;
+        stopVibration();
+        if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (mediaRecorder && mediaRecorder.state !== 'inactive') { try { mediaRecorder.stop(); } catch(e) {} }
+        document.getElementById('recording-status').style.display = 'none';
+        document.getElementById('nextMsgBtn').style.display = 'none';
+        document.getElementById('stopRecBtn').style.display = 'none';
+        document.getElementById('pauseBtn').style.display = 'none';
+        document.getElementById('mainBtn').style.display = 'block';
+        const gt = document.getElementById('guide-text');
+        gt.innerText = "ひと休みしましょう。ゆっくり呼吸してください。"; gt.style.opacity = 1;
+        sendClient({ type: 'clear' });
+        sendClient({ type: 'guide', text: "ひと休みしましょう。ゆっくり呼吸してください。", show: true });
+        sendClient({ type: 'rec', show: false });
+        addHistory(`<span style="color:var(--danger)">[緊急停止]</span> Set ${setCounter}`);
+    };
+
+    // Joy-Conの振動を確実に止める
+    async function stopVibration() {
+        for (const dev of [joyConL, joyConR]) {
+            if (dev) { try { await dev.sendReport(0x10, new Uint8Array([0x00,0x01,0,0x40,0,0x40,0,0x40,0,0x40])); } catch(e) {} }
+        }
+        if (proCon) { try { await proCon.sendReport(0x10, new Uint8Array([0x00,0,0x40,0,0x40,0,0x40,0,0x40])); } catch(e) {} }
+    }
+
+    window.app_startRecordingPhase = function() {
+        const gt = document.getElementById('guide-text');
+        gt.innerText = "今、何がありますか？"; gt.style.opacity = 1;
+        isRecording = true;
+        document.getElementById('nextMsgBtn').style.display = 'none';
+        const stopBtn = document.getElementById('stopRecBtn');
+        stopBtn.style.display = 'block';
+        if (mediaRecorder) {
+            audioChunks = [];
+            mediaRecorder.start();
+            stopBtn.innerText = "停止";
+            document.getElementById('recording-status').style.display = 'block';
+        } else {
+            stopBtn.innerText = "次のセットへ"; // マイクなし
+        }
+        sendClient({ type: 'guide', text: "今、何がありますか？", show: true });
+        sendClient({ type: 'rec', show: !!mediaRecorder });
+    };
+
+    window.app_stopRecording = function() {
+        if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+            mediaRecorder.stop(); // onstop で保存＆記録
+        } else {
+            // マイクなし: 音声なしでセットを記録
+            sessionLogs.push({ type: '記録(録音なし)', name: document.getElementById('info-name').value, set: setCounter, sud: selectedSuds, voc: selectedVoc, file: '', time: new Date().toLocaleString() });
+            addHistory(`Set ${setCounter}: 記録 (SUDs ${selectedSuds}) ※録音なし`);
+        }
+        isRecording = false;
+        document.getElementById('stopRecBtn').style.display = 'none';
+        document.getElementById('mainBtn').style.display = 'block';
+        document.getElementById('recording-status').style.display = 'none';
+        document.getElementById('guide-text').style.opacity = 0;
+        sendClient({ type: 'guide', show: false });
+        sendClient({ type: 'rec', show: false });
+    };
+
+    // --- セッション中の再評価（SUDs / VoC） ---
+    // mode: 'suds' = 最初の場面の再評価 / 'voc' = PCの妥当性再評価
+    window.app_openReassess = function(mode) {
+        const overlay = document.getElementById('reassess-overlay');
+        const scale = document.getElementById('reassess-scale');
+        overlay.dataset.mode = mode;
+        scale.innerHTML = "";
+        if (mode === 'suds') {
+            document.getElementById('reassess-title').innerText = "最初の場面の再評価（SUDs 0-10）";
+            document.getElementById('reassess-ref').innerText = "標的イメージ:\n" + (document.getElementById('val-image').value || "(未入力)");
+            scale.style.gridTemplateColumns = "repeat(11,1fr)";
+            for (let i = 0; i <= 10; i++) addScaleBtn(scale, i, () => app_recordReassess('suds', i));
+            document.getElementById('reassess-current').innerText = (selectedSuds != null) ? `現在のSUDs: ${selectedSuds}` : "";
+        } else {
+            document.getElementById('reassess-title').innerText = "PCの妥当性再評価（VoC 1-7）";
+            document.getElementById('reassess-ref').innerText = "肯定的な認知(PC):\n" + (document.getElementById('val-pc').value || "(未入力)");
+            scale.style.gridTemplateColumns = "repeat(7,1fr)";
+            for (let i = 1; i <= 7; i++) addScaleBtn(scale, i, () => app_recordReassess('voc', i));
+            document.getElementById('reassess-current').innerText = (selectedVoc != null) ? `現在のVoC: ${selectedVoc}` : "";
+        }
+        overlay.style.display = 'flex';
+    };
+
+    function addScaleBtn(container, i, handler) {
+        const b = document.createElement('button');
+        b.className = "btn"; b.style.background = "#444"; b.style.padding = "12px 0";
+        b.innerText = i; b.onclick = handler;
+        container.appendChild(b);
+    }
+
+    window.app_recordReassess = function(mode, v) {
+        const name = document.getElementById('info-name').value;
+        const cur = document.getElementById('reassess-current');
+        if (mode === 'suds') {
+            selectedSuds = v;
+            sessionLogs.push({ type: 'SUDs再評価', name, set: setCounter, sud: v, voc: selectedVoc, file: '', time: new Date().toLocaleString() });
+            addHistory(`<span style="color:#ff9f0a">[SUDs再評価]</span> Set ${setCounter}: SUDs ${v}`);
+            cur.innerHTML = `現在のSUDs: ${v}`;
+            if (v === 0) cur.innerHTML += `<br><span style="color:var(--accent)">SUDs=0 → 「PCの妥当性再評価(VoC)」で植え付けフェーズへ進みましょう</span>`;
+        } else {
+            selectedVoc = v;
+            sessionLogs.push({ type: 'VoC再評価', name, set: setCounter, sud: selectedSuds, voc: v, file: '', time: new Date().toLocaleString() });
+            addHistory(`<span style="color:#5e5ce6">[VoC再評価]</span> Set ${setCounter}: VoC ${v}`);
+            cur.innerHTML = `現在のVoC: ${v}`;
+            if (v >= 7) cur.innerHTML += `<br><span style="color:var(--success)">VoC=7 → 植え付け完了の目安です</span>`;
+        }
+    };
+
+    function addHistory(html) {
+        const li = document.createElement('li'); li.innerHTML = html;
+        document.getElementById('historyList').prepend(li);
+    }
+
+    window.app_closeReassess = function() { document.getElementById('reassess-overlay').style.display = 'none'; };
+
+    // --- ガイド付き手続き（安全な場所 / ボディスキャン / クロージング） ---
+    let guideProc = null, guideIdx = 0;
+
+    function gPC()  { return document.getElementById('val-pc').value || "(未入力)"; }
+    function gImg() { return document.getElementById('val-image').value || "(未入力)"; }
+
+    // 短い両側刺激をこのオーバーレイから開始（プリセット速度・往復を任意で適用）
+    function gStartBLS(preset) {
+        app_closeGuide();
+        if (isRunning) return;
+        if (preset) {
+            if (preset.speed != null) document.getElementById('speedRange').value = preset.speed;
+            if (preset.trips != null) document.getElementById('tripsPerSet').value = preset.trips;
+        }
+        app_startWorkflow();
+    }
+
+    // 手続きの記録（履歴＋CSV）
+    function gLog(note) {
+        sessionLogs.push({ type: '手続き', name: document.getElementById('info-name').value, set: setCounter, sud: selectedSuds, voc: selectedVoc, file: '', time: new Date().toLocaleString(), note: note });
+        addHistory(`<span style="color:#30d158">[${note}]</span>`);
+    }
+
+    function gGotoLabel(lbl) { const i = guideProc.steps.findIndex(s => s.label === lbl); if (i >= 0) { guideIdx = i; renderGuideStep(); } }
+
+    function buildProcedure(kind) {
+        if (kind === 'safeplace') return {
+            title: "安全な場所（リソースの植え付け）",
+            steps: [
+                { text: "落ち着ける、安全で穏やかな場所を思い浮かべてください。実在の場所でも、想像上の場所でもかまいません。" },
+                { text: "その場所で見えるもの、聞こえる音、におい、肌で感じるものに、ゆっくり注意を向けてください。" },
+                { text: "心地よさや安心感に意識を向けます。今、その感覚を体のどこで、どのように感じますか？" },
+                { text: "その感覚に注意を向けたまま、ゆっくりした短い両側刺激を数回行います。", buttons: [{ label: "▶ 短い刺激を開始（ゆっくり・6往復）", style: "background:var(--primary)", fn: () => gStartBLS({ speed: 15, trips: 6 }) }] },
+                { text: "感覚がより強く、心地よくなってきたら、その場所に合図となる言葉（例:「おだやか」）を結びつけましょう。合図を心の中で唱えながら感覚を味わってください。" },
+                { text: "いつでも、この安全な場所と合図の言葉で、ここへ戻ってくることができます。お疲れさまでした。", end: true }
+            ]
+        };
+        if (kind === 'bodyscan') return {
+            title: "ボディスキャン（Phase 6）",
+            steps: [
+                { text: "目を閉じ、最初の出来事と肯定的な認知を一緒に思い浮かべてください。", ref: () => "肯定的な認知(PC):\n" + gPC() },
+                { text: "頭のてっぺんから足先まで、体を順番に心の目でスキャンし、緊張・重さ・違和感など、気になる感覚がないか確認してください。" },
+                { label: "branch", text: "体をスキャンした結果はいかがですか？", buttons: [
+                    { label: "残存する感覚がある → 追加の処理を行う", style: "background:var(--accent)", fn: () => { gLog('ボディスキャン: 残存感覚あり→追加処理'); gStartBLS(null); } },
+                    { label: "不快な感覚はない（クリア）", style: "background:var(--success); color:#000", fn: () => { gLog('ボディスキャン: クリア'); gGotoLabel('clear'); } }
+                ] },
+                { label: "clear", text: "クリアです。標的の処理は完了に近づいています。肯定的な感覚を、数回の刺激で味わって定着させましょう。", buttons: [{ label: "▶ 定着の刺激（標準）", style: "background:var(--primary)", fn: () => gStartBLS(null) }], end: true }
+            ]
+        };
+        // closure
+        return {
+            title: "クロージング（Phase 7）",
+            steps: [
+                { label: "start", text: "今日のセッションを閉じます。処理は完了しましたか？（目安: SUDs=0 かつ VoC=7）", buttons: [
+                    { label: "完了として閉じる", style: "background:var(--success); color:#000", fn: () => { gLog('クロージング: 完了'); gGotoLabel('complete'); } },
+                    { label: "未完了として閉じる", style: "background:var(--accent)", fn: () => { gLog('クロージング: 未完了'); gGotoLabel('incomplete'); } }
+                ] },
+                { label: "complete", text: "よく取り組まれました。今日の変化や、お身体の感覚に気づいたことを一緒に労いましょう。" },
+                { text: "仕上げに「安全な場所」に戻り、穏やかな状態を確かめてから終わりにしましょう。", buttons: [{ label: "🏝 安全な場所へ", style: "background:var(--primary)", fn: () => app_openGuide('safeplace') }] },
+                { text: "セッション間に浮かんだ考え・感覚・夢などがあれば書き留めておくよう、クライエントにお伝えください（次回の素材になります）。", end: true },
+                { label: "incomplete", text: "今日はここで一区切りにします。まだ処理しきれていない素材が残っていても大丈夫だと、安心してもらいましょう。" },
+                { text: "残っている苦痛や気がかりを、頑丈な容器（箱・金庫など）に入れて、しっかり蓋を閉じてしまうイメージをしてもらいましょう（コンテインメント）。" },
+                { text: "次に「安全な場所」に戻り、穏やかさを取り戻してから終わりにします。", buttons: [{ label: "🏝 安全な場所へ", style: "background:var(--primary)", fn: () => app_openGuide('safeplace') }] },
+                { text: "気になることが浮かんだら書き留めておき、次回に持ち越せることを伝えて終了します。お疲れさまでした。", end: true }
+            ]
+        };
+    }
+
+    window.app_openGuide = function(kind) {
+        guideProc = buildProcedure(kind);
+        guideIdx = 0;
+        document.getElementById('guide-overlay-title').innerText = guideProc.title;
+        renderGuideStep();
+        document.getElementById('guide-overlay').style.display = 'flex';
+    };
+
+    function renderGuideStep() {
+        const step = guideProc.steps[guideIdx];
+        document.getElementById('guide-step-count').innerText = `${guideIdx + 1} / ${guideProc.steps.length}`;
+        document.getElementById('guide-text-body').innerText = step.text;
+        const ref = document.getElementById('guide-ref');
+        if (step.ref) { ref.style.display = 'block'; ref.innerText = (typeof step.ref === 'function') ? step.ref() : step.ref; }
+        else ref.style.display = 'none';
+        const actions = document.getElementById('guide-actions'); actions.innerHTML = '';
+        (step.buttons || []).forEach(b => {
+            const el = document.createElement('button');
+            el.className = 'btn'; el.style.cssText = (b.style || '') + ';width:100%;';
+            el.innerText = b.label; el.onclick = b.fn;
+            actions.appendChild(el);
+        });
+        document.getElementById('guide-prev').style.display = guideIdx > 0 ? 'block' : 'none';
+        document.getElementById('guide-next').style.display = (!step.end && guideIdx < guideProc.steps.length - 1) ? 'block' : 'none';
+    }
+
+    window.app_guideNext = function() { if (guideIdx < guideProc.steps.length - 1) { guideIdx++; renderGuideStep(); } };
+    window.app_guidePrev = function() { if (guideIdx > 0) { guideIdx--; renderGuideStep(); } };
+    window.app_closeGuide = function() { document.getElementById('guide-overlay').style.display = 'none'; };
+
+    // --- 患者用（眼球運動）ウィンドウの開閉・全画面 ---
+    let clientOpen = false;
+    window.app_toggleClientWindow = async function() {
+        clientOpen = await ipcRenderer.invoke('client-window', clientOpen ? 'close' : 'open');
+        document.getElementById('clientBtn').innerText = clientOpen ? '🖥 患者用画面を閉じる' : '🖥 患者用画面を開く';
+    };
+    window.app_clientFullscreen = function() { ipcRenderer.invoke('client-window', 'fullscreen'); };
+
+    async function app_exportCSV() {
+        let csv = "\uFEFF種別,名前,セット,SUDs,VoC,ファイル,時刻,備考\n";
+        sessionLogs.forEach(d => { csv += `"${d.type || ''}","${d.name || ''}",${d.set ?? ''},${d.sud ?? ''},${d.voc ?? ''},"${d.file || ''}","${d.time || ''}","${d.note || ''}"\n`; });
+        const path = await ipcRenderer.invoke('save-log', csv, `EMDR_Log_${Date.now()}.csv`, clientFolder());
+        alert("保存完了: " + path);
+    }
+
+    // --- バイブレーション同期ロジックの改善 ---
+    async function triggerStim(side) {
+        const amp = parseInt(document.getElementById('intensity').value);
+        const dev = (side === 'L' ? joyConL : joyConR);
+        
+        if (dev) {
+            try {
+                // 1. 振動開始
+                await dev.sendReport(0x10, new Uint8Array([0x00, 0x01, amp, 0x40, amp, 0x40, amp, 0x40, amp, 0x40]));
+                
+                // 2. 150ms 後に確実に停止させる
+                setTimeout(async () => {
+                    await dev.sendReport(0x10, new Uint8Array([0x00, 0x01, 0, 0x40, 0, 0x40, 0, 0x40, 0, 0x40]));
+                }, 150);
+            } catch(e) { console.warn("Vibe Error", e); }
+        }
+
+        // Proコントローラー: 1台の左右モーターを側ごとに鳴らし分けて両側刺激
+        if (proCon) {
+            try {
+                const active = [amp, 0x40, amp, 0x40], idle = [0x00, 0x40, 0x00, 0x40];
+                const data = (side === 'L') ? [0x00, ...active, ...idle] : [0x00, ...idle, ...active];
+                await proCon.sendReport(0x10, new Uint8Array(data));
+                setTimeout(async () => {
+                    try { await proCon.sendReport(0x10, new Uint8Array([0x00, ...idle, ...idle])); } catch(e) {}
+                }, 150);
+            } catch(e) { console.warn("Pro Vibe Error", e); }
+        }
+
+        if (audioCtx) {
+            const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+            panner.pan.setValueAtTime(side === 'L' ? -1 : 1, audioCtx.currentTime);
+            osc.frequency.value = 440;
+            gain.gain.setTargetAtTime(parseFloat(document.getElementById('volume').value) * 0.15, audioCtx.currentTime, 0.01);
+            gain.gain.setTargetAtTime(0, audioCtx.currentTime + 0.1, 0.01);
+            osc.connect(gain); gain.connect(panner); osc.start(); osc.stop(audioCtx.currentTime + 0.2);
+        }
+    }
+
+    function animate() {
+        if (!isRunning) return;
+        if (isPaused) return; // 一時停止中はループを止める（再開時に再度呼ぶ。球は残す）
+        const target = (parseInt(document.getElementById('tripsPerSet').value) || 24) * 2;
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        dx = parseInt(document.getElementById('speedRange').value) * (dx>0?1:-1);
+        
+        // 壁への衝突判定の厳格化
+        if (x + radius >= canvas.width) {
+            x = canvas.width - radius; // 位置を固定してめり込みを防ぐ
+            dx = -Math.abs(dx);
+            hitCounter++;
+            triggerStim('R');
+        } else if (x - radius <= 0) {
+            x = radius; // 位置を固定してめり込みを防ぐ
+            dx = Math.abs(dx);
+            hitCounter++;
+            triggerStim('L');
+        }
+        
+        if (hitCounter >= target) {
+            isRunning = false; isPaused = false; ctx.clearRect(0,0,canvas.width,canvas.height);
+            document.getElementById('guide-text').innerText = "解放して…";
+            document.getElementById('guide-text').style.opacity = 1;
+            document.getElementById('nextMsgBtn').style.display = 'block';
+            document.getElementById('pauseBtn').style.display = 'none';
+            sendClient({ type: 'setEnd', text: "解放して…" });
+            return;
+        }
+        x += dx; ctx.beginPath(); ctx.arc(x, canvas.height/2, radius, 0, Math.PI*2); ctx.fillStyle = "white"; ctx.fill();
+        sendClient({ type: 'draw', nx: x / canvas.width, rr: radius / canvas.width });
+        requestAnimationFrame(animate);
+    }
+
+    function resize() { if(canvas){ canvas.width = window.innerWidth; canvas.height = canvas.parentElement.clientHeight; x = canvas.width/2; } }
+    window.addEventListener('resize', resize);
+    window.onload = () => {
+        document.getElementById('info-date').value = new Date().toISOString().split('T')[0];
+        if ('hid' in navigator) {
+            // Joy-Conが物理的に切断されたら状態を確実にリセットする
+            navigator.hid.addEventListener('disconnect', (e) => {
+                const bank = { L: joyConL, R: joyConR, PRO: proCon };
+                ['L','R','PRO'].forEach(side => {
+                    if (bank[side] && e.device === bank[side]) {
+                        if (side === 'L') joyConL = null; else if (side === 'R') joyConR = null; else proCon = null;
+                        const b = document.getElementById(`btn-${side}`);
+                        if (b) { b.innerText = (side === 'PRO' ? "Proコントローラー 認証" : side + " 認証開始"); b.style.background = (side === 'PRO' ? "#444" : ""); b.style.color = ""; }
+                        log((side === 'PRO' ? "Proコン" : side) + " が切断されました。「再接続」または本体ボタンで復帰できます");
+                    }
+                });
+                updateConnState();
+            });
+            // Joy-Conが繋がり直したら自動で開き直す
+            navigator.hid.addEventListener('connect', (e) => {
+                const side = (e.device.vendorId === JOYCON_VID) ? pidToSide(e.device.productId) : null;
+                if (!side) return;
+                log(side + " を検出、自動再接続します");
+                bindDevice(e.device, side).then(() => log(side + " 自動再接続成功"))
+                    .catch(err => log(side + " 自動再接続失敗: " + err.message));
+            });
+            // 起動時、既に許可・接続済みのJoy-Conへ静かに再接続を試みる
+            tryReconnect(true);
+        } else {
+            log("注意: WebHID非対応環境です。Joy-Conは使えませんが、視覚・音声で開始できます。");
+        }
+    };
+</script>
+</body>
+</html>

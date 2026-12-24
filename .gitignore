@@ -1,0 +1,18 @@
+# 依存関係・ビルド成果物（再生成できるので公開しない）
+node_modules/
+dist/
+
+# Mac / 作業用の不要物
+.DS_Store
+.claude/
+
+# 個人情報・私的メモ（絶対に公開しない）
+組合メモ.txt
+名称未設定17.txt
+
+# 古い版の下書き（現行は index.html）
+EMDRPRO4.html
+
+# 患者データ（念のため・通常はフォルダ外に保存される）
+EMDR_Records/
+*.webm

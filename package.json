@@ -1,0 +1,49 @@
+{
+  "name": "emdr-pro-clinical",
+  "productName": "EMDR Pro",
+  "version": "5.0.0",
+  "description": "EMDR clinical assistant (bilateral stimulation, Joy-Con, session recording)",
+  "author": "Uenishi",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "app": "electron-builder --mac dir",
+    "dmg": "electron-builder --mac dmg"
+  },
+  "build": {
+    "appId": "com.uenishi.emdrpro",
+    "productName": "EMDR Pro",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "index.html",
+      "client.html",
+      "icon.png"
+    ],
+    "mac": {
+      "category": "public.app-category.medical",
+      "icon": "icon.png",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "EMDRセッションの音声を録音するためにマイクを使用します。"
+      }
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^28.0.0",
+    "electron-builder": "^24.0.0"
+  }
+}

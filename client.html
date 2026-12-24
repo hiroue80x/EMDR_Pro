@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>EMDR - 患者用画面</title>
+<style>
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+    #c { display: block; }
+    #g { position: absolute; width: 100%; text-align: center; top: 40%; font-size: 3rem; color: #fff; opacity: 0; transition: 0.8s; font-family: -apple-system, sans-serif; pointer-events: none; }
+    #rec { position: absolute; top: 20px; right: 24px; color: red; font-weight: bold; display: none; font-family: -apple-system, sans-serif; font-size: 1.2rem; }
+</style>
+</head>
+<body>
+    <div id="g"></div>
+    <div id="rec">● REC</div>
+    <canvas id="c"></canvas>
+<script>
+    const { ipcRenderer } = require('electron');
+    const c = document.getElementById('c'), ctx = c.getContext('2d');
+    let last = null;
+
+    function resize() { c.width = window.innerWidth; c.height = window.innerHeight; if (last) draw(last.nx, last.rr); }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function draw(nx, rr) {
+        ctx.clearRect(0, 0, c.width, c.height);
+        const x = nx * c.width, r = Math.max(10, rr * c.width);
+        ctx.beginPath(); ctx.arc(x, c.height / 2, r, 0, Math.PI * 2);
+        ctx.fillStyle = "#fff"; ctx.fill();
+        last = { nx, rr };
+    }
+
+    ipcRenderer.on('client-msg', (e, m) => {
+        if (m.type === 'draw') { draw(m.nx, m.rr); }
+        else if (m.type === 'clear') { ctx.clearRect(0, 0, c.width, c.height); last = null; }
+        else if (m.type === 'guide') {
+            const g = document.getElementById('g');
+            if (m.text != null) g.innerText = m.text;
+            g.style.opacity = m.show ? 1 : 0;
+        }
+        else if (m.type === 'rec') { document.getElementById('rec').style.display = m.show ? 'block' : 'none'; }
+        else if (m.type === 'setEnd') {
+            ctx.clearRect(0, 0, c.width, c.height); last = null;
+            const g = document.getElementById('g'); g.innerText = m.text || ''; g.style.opacity = 1;
+        }
+    });
+</script>
+</body>
+</html>
